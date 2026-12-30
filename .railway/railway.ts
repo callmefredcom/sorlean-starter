@@ -2,11 +2,11 @@ import { defineRailway, github, postgres, project, redis, service } from "railwa
 
 // This installation on Railway in one apply: this repository built from its Dockerfile (SORlean at the release
 // SORLEAN_VERSION names, plus addons/), PostgreSQL and Redis.
-//   railway init --name sorlean && railway config plan && railway config apply --yes
+//   npm install --no-save railway && railway init --name sorlean && railway config plan && railway config apply --yes
 // On its first start the service loads the schema, then creates the first company and an administrator whose API key
 // is the SORLEAN_ADMIN_KEY variable (Variables tab). Every later push to the branch below builds and starts a new
-// version, which applies its pending migrations; the health check keeps the running version serving until the new one
-// answers, so a migration that fails takes nothing down.
+// version once the tests have passed (.github/workflows/test.yml), which applies its pending migrations; the health
+// check keeps the running version serving until the new one answers, so a migration that fails takes nothing down.
 const REPO = "OWNER/REPOSITORY";            // this repository on GitHub
 const REGION = "europe-west4-drams3a";
 
@@ -15,7 +15,7 @@ export default defineRailway(() => {
   const cache = redis("Redis", { region: REGION });
 
   const web = service("sorlean", {
-    source: github(REPO, { branch: "main" }),
+    source: github(REPO, { branch: "main", checkSuites: true }),   // a push deploys only once its GitHub Actions checks pass
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },   // its CMD starts the service: no start command here
     healthcheck: "/health",
     healthcheckTimeout: 300,                           // the first start loads the schema

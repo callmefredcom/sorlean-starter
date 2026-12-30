@@ -67,8 +67,9 @@ TEST BEFORE YOU PUSH
 
 HOW A CHANGE REACHES PRODUCTION
 - Work on a branch and open a pull request; the tests run on it. A person approves the merge to main: the merge is
-  the deployment. On start, the new version applies its pending migrations; if one fails, nothing of it is kept, the
-  start is refused and the version that was running keeps serving. Read the deployment's log before you report.
+  the deployment, made once the tests have passed on main too (a push whose tests fail is skipped). On start, the new
+  version applies its pending migrations; if one fails, nothing of it is kept, the start is refused and the version
+  that was running keeps serving. Read the deployment's log before you report.
 - After the deployment, confirm what runs: POST /custom/actions/status (administrators) lists every migration applied.
 - Try a rule that changes how people work on a staging copy first, when there is one.
 

@@ -3,6 +3,7 @@
 .github
 .railway
 .sorlean
+node_modules
 .env
 .env.*
 *.pem

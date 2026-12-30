@@ -1,5 +1,7 @@
 # SORlean itself, fetched at the release SORLEAN_VERSION names, and the test environment (./test.sh)
 /.sorlean/
+# the Railway SDK that .railway/railway.ts imports (npm install --no-save railway)
+/node_modules/
 # secrets never enter the repository: they live in the hosting platform's variables
 .env
 .env.*
