@@ -1,0 +1,57 @@
+# On every push and pull request: ./test.sh on a PostgreSQL service (the pinned SORlean started with this repository's
+# add-ons as a deployment would, every add-on test, the gateway over HTTP), and the image the Dockerfile builds,
+# started with PostgreSQL and Redis until it answers /health. When the change moves SORLEAN_VERSION, the tests first
+# start the release it leaves and upgrade that database: the rehearsal of the upgrade.
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    name: rules and upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust   # the tests connect as the owner and as erp_gateway
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the release pinned before this change is read from git
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PostgreSQL client tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+      - name: The release this change leaves, when it moves SORLEAN_VERSION
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          before=$(git show "$BASE:SORLEAN_VERSION" 2>/dev/null | tr -d ' \n\r' || true)
+          now=$(tr -d ' \n\r' < SORLEAN_VERSION)
+          if [ -n "$before" ] && [ "$before" != "$now" ]; then echo "SORLEAN_UPGRADE_FROM=$before" >> "$GITHUB_ENV"; fi
+      - name: The tests
+        run: ./test.sh sorlean_ci
+
+  image:
+    name: the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it and start it with PostgreSQL and Redis
+        run: |
+          export SORLEAN_GATEWAY_PASSWORD=$(openssl rand -hex 20) SORLEAN_SECRET_KEY=$(openssl rand -hex 32) SORLEAN_ADMIN_KEY=$(openssl rand -hex 24)
+          echo "::add-mask::$SORLEAN_ADMIN_KEY"
+          docker compose up --build --detach --wait --wait-timeout 420 || { docker compose logs --tail 80 sorlean; exit 1; }
+          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS -X POST -H "Authorization: Bearer $SORLEAN_ADMIN_KEY" -H "Content-Type: application/json" -d '{}' \
+            http://127.0.0.1:8080/custom/actions/status | grep -q '"addon": *"custom"'
+          docker compose down -v

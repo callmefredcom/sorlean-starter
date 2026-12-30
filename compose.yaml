@@ -1,0 +1,47 @@
+# This installation on one machine: PostgreSQL, Redis and the image the Dockerfile builds (SORlean at the pinned
+# release plus addons/), with an empty company of your own. Nothing secret is written here: generate the secrets in
+# the shell that starts it,
+#
+#   SORLEAN_GATEWAY_PASSWORD=$(openssl rand -hex 20) SORLEAN_SECRET_KEY=$(openssl rand -hex 32) \
+#   SORLEAN_ADMIN_KEY=$(openssl rand -hex 24) docker compose up --build
+#
+# then open http://127.0.0.1:8080/app/ and sign in with the SORLEAN_ADMIN_KEY you generated. The first start loads the
+# schema in a minute or two; /health answers once it is up.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: sorlean
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sorlean}   # the owner connection inside this network only
+    volumes:
+      - sorlean-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sorlean"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  sorlean:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "${SORLEAN_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-sorlean}@postgres:5432/sorlean
+      REDIS_URL: redis://redis:6379
+      SORLEAN_GATEWAY_PASSWORD: "${SORLEAN_GATEWAY_PASSWORD:?set it in the shell, e.g. from openssl rand -hex 20}"
+      SORLEAN_SECRET_KEY: "${SORLEAN_SECRET_KEY:?set it in the shell, e.g. from openssl rand -hex 32}"
+      SORLEAN_ADMIN_KEY: "${SORLEAN_ADMIN_KEY:?set it in the shell, e.g. from openssl rand -hex 24}"
+      SORLEAN_COMPANY_NAME: ${SORLEAN_COMPANY_NAME:-My Company}
+      SORLEAN_COUNTRY: ${SORLEAN_COUNTRY:-GB}
+      SORLEAN_EMAIL_PROVIDER: console   # sign-in links go to the log; set a provider for real mail (/docs/deploy)
+
+volumes:
+  sorlean-postgres:

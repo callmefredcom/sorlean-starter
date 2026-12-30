@@ -1,0 +1,10 @@
+# SORlean itself, fetched at the release SORLEAN_VERSION names, and the test environment (./test.sh)
+/.sorlean/
+# secrets never enter the repository: they live in the hosting platform's variables
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+*.pyc
+.DS_Store

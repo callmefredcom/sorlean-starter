@@ -1,0 +1,15 @@
+# what the image never needs: local environments, secrets, the tests and the worktrees of coding agents
+.git
+.github
+.railway
+.sorlean
+.env
+.env.*
+*.pem
+*.key
+__pycache__
+*.pyc
+.DS_Store
+.claude/
+tests/
+addons/*/tests/
