@@ -48,18 +48,18 @@ def main():
     s, _ = call("GET", "/me", key="0" * 48)
     ok(s == 401, "an unknown key is refused")
 
-    # the add-on's actions
-    s, listing = call("GET", "/custom/actions")
-    names = [a["name"] for a in listing.get("data", [])] if s == 200 else []
-    ok(s == 200 and "status" in names, "GET /custom/actions lists the add-on's actions")
-    s, r = call("POST", "/custom/actions/status", {})
+    # the add-on's schema, served by SORlean as an extension
+    s, listing = call("GET", "/extensions")
+    custom = next((e for e in listing.get("data", []) if e["name"] == "custom"), None) if s == 200 else None
+    ok(custom is not None and "status" in [a["name"] for a in custom["actions"]], "GET /extensions lists the add-on's actions")
+    s, r = call("POST", "/extensions/custom/actions/status", {})
     addons = (r.get("result") or {}).get("addons", []) if s == 200 else []
-    ok(s == 200 and any(a["addon"] == "custom" and a["version"] == 1 for a in addons), "POST /custom/actions/status runs as the caller")
-    s, r = call("POST", "/custom/actions/status", {}, key=None)
+    ok(s == 200 and any(a["addon"] == "custom" and a["version"] == 1 for a in addons), "POST /extensions/custom/actions/status runs as the caller")
+    s, r = call("POST", "/extensions/custom/actions/status", {}, key=None)
     ok(s == 401, "an action without a key is refused")
-    s, r = call("POST", "/custom/actions/nothing_here", {})
+    s, r = call("POST", "/extensions/custom/actions/nothing_here", {})
     ok(s == 404 and r.get("code") == "no_such_action", "an unknown action answers 404 no_such_action")
-    s, r = call("POST", "/custom/actions/status", {"surprise": 1})
+    s, r = call("POST", "/extensions/custom/actions/status", {"surprise": 1})
     ok(s == 400 and r.get("code") == "unknown_field", "an unknown argument answers 400 unknown_field")
     s, r = call("POST", "/core/actions/check_invariants", {})
     ok(s == 200, "SORlean's own actions still answer beside the add-on's")

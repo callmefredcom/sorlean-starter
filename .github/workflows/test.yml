@@ -53,5 +53,5 @@ jobs:
           docker compose up --build --detach --wait --wait-timeout 420 || { docker compose logs --tail 80 sorlean; exit 1; }
           curl -fsS http://127.0.0.1:8080/health
           curl -fsS -X POST -H "Authorization: Bearer $SORLEAN_ADMIN_KEY" -H "Content-Type: application/json" -d '{}' \
-            http://127.0.0.1:8080/custom/actions/status | grep -q '"addon": *"custom"'
+            http://127.0.0.1:8080/extensions/custom/actions/status | grep -q '"addon": *"custom"'
           docker compose down -v

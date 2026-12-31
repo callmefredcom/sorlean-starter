@@ -6,8 +6,8 @@ create schema custom;
 comment on schema custom is 'Add-on custom: this company''s own tables, rules and actions.';
 grant usage on schema custom to erp_api;
 
--- Every function of this schema whose comment starts with "@action" is served by addon.py at
--- POST /custom/actions/<function name>, as the caller. This first one says what is installed.
+-- The grant above makes the schema an extension: every function of it whose comment starts with "@action" is served
+-- by SORlean at POST /extensions/custom/actions/<function name>, as the caller. This first one says what is installed.
 create function custom.status() returns jsonb language plpgsql stable security definer
 set search_path = pg_catalog, public as $$
 begin

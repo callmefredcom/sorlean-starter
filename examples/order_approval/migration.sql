@@ -76,7 +76,7 @@ begin
   select amount into v_limit from custom.approval_threshold where company_id = o.company_id;
   if v_limit is not null and o.net_total > v_limit and not exists (select 1 from custom.order_approval where order_id = o.id) then
     perform core.fail('approval_required', format('%s is over the approval threshold of %s', coalesce(o.name, 'the order'), v_limit),
-                      format('A sales manager approves it first: POST /custom/actions/order_approve with {"order_id": %s}.', o.id));
+                      format('A sales manager approves it first: POST /extensions/custom/actions/order_approve with {"order_id": %s}.', o.id));
   end if;
 end $$;
 insert into core.hook (topic, handler, sequence) values ('sales.sales_order.confirmed', 'custom.order_check_approval', 1);

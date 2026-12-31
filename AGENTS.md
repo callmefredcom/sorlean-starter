@@ -6,7 +6,8 @@ WHERE THINGS LIVE
 - SORLEAN_VERSION: the SORlean release this installation runs, e.g. v0.5.0. Changing it is an upgrade.
 - addons/custom/: the company's own rules, in the schema "custom".
   migrations/NNNN_<what>.sql: one file per change, applied in order when a deployment starts, never edited afterwards.
-  addon.py: serves the schema's actions at POST /custom/actions/<name>. It has no rule in it and rarely changes.
+  SORlean's gateway serves the schema as an extension: GET /extensions lists its actions and tables, and the web
+  client shows them on its Custom screen. There is no Python to write for that.
   tests/*.sql: the assertions for every rule.
 - examples/order_approval/: a complete rule with its test (not installed). The pattern to copy.
 - tests/smoke.py: the running gateway checked over HTTP. ./test.sh: runs everything, the way a deployment would.
@@ -36,7 +37,8 @@ HOW A RULE IS WRITTEN
   Rows you add to core.hook, core.role, core.role_grant, core.job and core.setting_definition are data, and allowed.
 - An action is a function in "custom" whose comment starts with "@action". Name it <entity>_<verb>, name its
   arguments p_<name>, declare it once (no second function of the same name), revoke execute from public and grant it
-  to erp_api. It is then served at POST /custom/actions/<name> with the arguments as the JSON body, as the caller.
+  to erp_api. It is then served at POST /extensions/custom/actions/<name> with the arguments as the JSON body, as
+  the caller, and offered to agents (MCP) and on the Custom screen.
   A function that changes data is security definer with set search_path = pg_catalog, public and
   set app.action = 'on', and checks the caller's permission first. A read-only one is declared stable.
 - core.apply_conventions() only covers SORlean's own schemas. On every table of yours: a comment on the table and on
@@ -54,7 +56,7 @@ MIGRATIONS ARE PERMANENT
 - Retiring a rule is a new migration too: drop its objects and delete its rows in core.hook. Deleting its files
   leaves the rule running in the database.
 - A second add-on (a compliance extension from /docs/extensions, say) gets its own folder addons/<name>/ and its own
-  schema <name>; copy addons/custom/addon.py and change SCHEMA.
+  schema <name>, granted to erp_api like "custom": it is served as a second extension.
 
 TEST BEFORE YOU PUSH
 - ./test.sh starts the pinned SORlean on a scratch database exactly as a deployment does (schema, add-on migrations,
@@ -70,7 +72,7 @@ HOW A CHANGE REACHES PRODUCTION
   the deployment, made once the tests have passed on main too (a push whose tests fail is skipped). On start, the new
   version applies its pending migrations; if one fails, nothing of it is kept, the start is refused and the version
   that was running keeps serving. Read the deployment's log before you report.
-- After the deployment, confirm what runs: POST /custom/actions/status (administrators) lists every migration applied.
+- After the deployment, confirm what runs: POST /extensions/custom/actions/status (administrators) lists every migration applied.
 - Try a rule that changes how people work on a staging copy first, when there is one.
 
 UPGRADING SORLEAN
