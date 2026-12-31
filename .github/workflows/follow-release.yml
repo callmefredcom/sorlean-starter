@@ -1,0 +1,90 @@
+# Every day, and on demand: when SORlean has a release newer than SORLEAN_VERSION, start the release this repository
+# runs, upgrade that database to the new one and run every test (./test.sh with SORLEAN_UPGRADE_FROM). When they pass,
+# the starter template moves its pin on main; a company's repository receives the move as a pull request to merge
+# (or, where Actions may not open pull requests, as a branch and an issue), since merging it deploys the upgrade.
+# A release whose tests fail here changes nothing.
+name: follow SORlean releases
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+jobs:
+  follow:
+    name: a newer release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust   # the tests connect as the owner and as erp_gateway
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The newest release, when the pin is an older one
+        id: release
+        run: |
+          now=$(tr -d ' \n\r' < SORLEAN_VERSION)
+          newest=$(git ls-remote --tags --refs https://github.com/callmefredcom/sorlean 'v*' | sed 's|.*refs/tags/||' \
+                   | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          echo "pinned $now, newest release ${newest:-none}"
+          # a pin on a commit id is a deliberate choice and is left alone
+          if echo "$now" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' && [ -n "$newest" ] && [ "$newest" != "$now" ] \
+             && [ "$(printf '%s\n%s\n' "$now" "$newest" | sort -V | tail -n 1)" = "$newest" ] \
+             && ! git ls-remote --exit-code --heads origin "sorlean-$newest" >/dev/null; then
+            echo "from=$now" >> "$GITHUB_OUTPUT"; echo "to=$newest" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.release.outputs.to
+        with:
+          python-version: "3.12"
+      - name: The upgrade, rehearsed with every test
+        if: steps.release.outputs.to
+        env:
+          SORLEAN_UPGRADE_FROM: ${{ steps.release.outputs.from }}
+          TO: ${{ steps.release.outputs.to }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+          echo "$TO" > SORLEAN_VERSION
+          ./test.sh sorlean_ci
+      - name: Move the pin
+        if: steps.release.outputs.to
+        env:
+          FROM: ${{ steps.release.outputs.from }}
+          TO: ${{ steps.release.outputs.to }}
+          IS_TEMPLATE: ${{ github.event.repository.is_template }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          title="Move SORlean from $FROM to $TO"
+          body="SORlean $TO is released: https://github.com/callmefredcom/sorlean/releases/tag/$TO
+
+          This run started $FROM with this repository's add-ons, upgraded that database to $TO and ran every test: all passed."
+          git add SORLEAN_VERSION
+          if [ "$IS_TEMPLATE" = "true" ]; then
+            git commit -q -m "$title" -m "$body"
+            git push -q origin "HEAD:$BRANCH"
+            exit 0
+          fi
+          git checkout -q -b "sorlean-$TO"
+          git commit -q -m "$title" -m "$body"
+          git push -q origin "sorlean-$TO"
+          merge="Merging it deploys the upgrade: the new version applies its migrations when it starts, and the running version keeps serving until the new one answers."
+          gh pr create --base "$BRANCH" --head "sorlean-$TO" --title "$title" --body "$body
+
+          $merge" \
+            || gh issue create --title "$title" --body "$body
+
+          The change is on the branch sorlean-$TO. $merge"

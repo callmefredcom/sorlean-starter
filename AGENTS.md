@@ -79,6 +79,8 @@ UPGRADING SORLEAN
    release with your add-ons, upgrades that database to the new one, then runs every test.
 3. Push that one-line change on its own, with nothing else in the commit. Upgrades only go forward: deploying an
    older release onto an upgraded database is refused.
+.github/workflows/follow-release.yml rehearses step 2 daily and proposes the change (a pull request, or a branch
+sorlean-<release> and an issue). Merging it is the upgrade: a person approves it, after the backup.
 
 A PERSON APPROVES FIRST
 - The merge to main, and anything run against the production database by hand.
