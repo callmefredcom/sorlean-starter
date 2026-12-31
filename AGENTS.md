@@ -23,8 +23,13 @@ WHICH KIND OF CHANGE IS IT
 2. A rule, a table, an action or an integration of the company's own: a migration in addons/custom/, with its test.
    This file is about that.
 3. A change to SORlean's own tables, functions or screens: not here. Never alter an object outside your add-on's
-   schema: the next upgrade compares SORlean's schema with a fresh install and refuses to start. Say so, and propose
-   a hook, a custom field or a request to the SORlean project instead.
+   schema: the next upgrade compares SORlean's schema with a fresh install and refuses to start. Say so, say what
+   can be done in this repository instead (a hook, a custom field, a table or an action of the company's own), and
+   do that when it meets the need. When only a change to SORlean itself would, write the request as an issue text
+   for the person to file at https://github.com/callmefredcom/sorlean/issues, with no company name, data or
+   screenshot in it. Do not push to the SORlean repository, fork it or open a pull request there unless the person
+   asks for exactly that; then it comes from their fork, and it reaches this installation only once it is merged,
+   released and SORLEAN_VERSION is moved.
 
 HOW A RULE IS WRITTEN
 - SQL only. Add addons/custom/migrations/NNNN_<what>.sql with the next number (no gaps; lower-case words). Start it
