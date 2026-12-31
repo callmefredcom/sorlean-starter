@@ -6,7 +6,10 @@ schema-first, headless ERP. It holds two things:
 - **`SORLEAN_VERSION`**: the SORlean release the installation runs. Changing that line is the upgrade.
 - **`addons/`**: what the company adds on top: its own tables, rules and actions, as SQL migrations with their tests.
   SORlean serves them as an extension: listed at `GET /extensions`, offered to agents over MCP, and shown on the web
-  client's **Custom** screen, with no code besides the SQL.
+  client's **Custom** screen, with no code besides the SQL. A table gets SORlean's own security from one line at the
+  end of its migration (`select core.apply_extension_conventions('custom');`): rows by company, audit, a trash, and
+  list and record screens to create and change them. Administrators see a new table first, and give each role read
+  or write access on the Custom screen.
 
 SORlean itself is not copied here. The `Dockerfile` fetches the pinned release and adds `addons/`, and a push to
 `main` deploys the result. Upgrades stay a one-line change because nothing in this repository alters SORlean.

@@ -7,7 +7,8 @@ WHERE THINGS LIVE
 - addons/custom/: the company's own rules, in the schema "custom".
   migrations/NNNN_<what>.sql: one file per change, applied in order when a deployment starts, never edited afterwards.
   SORlean's gateway serves the schema as an extension: GET /extensions lists its actions and tables, and the web
-  client shows them on its Custom screen. There is no Python to write for that.
+  client shows them on its Custom screen. A table secured by SORlean's conventions (below) is a resource like
+  SORlean's own, at /custom/<table>s, with its list and record screens. There is no Python to write for that.
   tests/*.sql: the assertions for every rule.
 - examples/order_approval/: a complete rule with its test (not installed). The pattern to copy.
 - tests/smoke.py: the running gateway checked over HTTP. ./test.sh: runs everything, the way a deployment would.
@@ -35,16 +36,28 @@ HOW A RULE IS WRITTEN
   Check permissions with core.require(domain, level), core.require_row(entity, id, level) and core.perm_scope.
   Announce with core.emit('custom.<entity>.<verb>', entity, id, payload, company_id), a literal topic.
   Rows you add to core.hook, core.role, core.role_grant, core.job and core.setting_definition are data, and allowed.
+- A table is written like SORlean's own: like core._base including all; company_id bigint not null default
+  core.company_id() references core.company for company-owned rows; owner_id for rows someone is responsible for;
+  deleted_at for a trash; a comment on the table and on each column. The table comment may end with "| flags: ..."
+  (audited, append-only = written by your actions alone, private, internal, shared), and the comment of a state
+  column with [action-only].
+- End every migration that adds or changes a table or a function with
+    select core.apply_extension_conventions('custom');
+  It writes the triggers, the row-level security, the grants and the indexes, and makes the functions that change data
+  security definer. Never write policies, grants or those triggers by hand. It refuses, with the reason, a table
+  without a comment, and a table without company_id that is neither a child of another row nor flagged shared.
+  A table of an earlier migration that secures itself keeps doing so once its comment ends with "| flags: manual".
+- Who reads and writes the rows: the schema's name is a permission domain. Administrators have it; every other role
+  sees nothing until it holds a grant on "custom" (core.role_grant: level read or write, scope all, own or party). A
+  grant is a decision of the person who owns the process: propose it, and they give it on the Custom screen ("Who
+  may use it"), or it is a row in your migration when the rule itself needs it. Say in your report who can see a new
+  table. Rows belong to the company in company_id; a request only sees its own companies.
 - An action is a function in "custom" whose comment starts with "@action". Name it <entity>_<verb>, name its
-  arguments p_<name>, declare it once (no second function of the same name), revoke execute from public and grant it
-  to erp_api. It is then served at POST /extensions/custom/actions/<name> with the arguments as the JSON body, as
-  the caller, and offered to agents (MCP) and on the Custom screen.
-  A function that changes data is security definer with set search_path = pg_catalog, public and
-  set app.action = 'on', and checks the caller's permission first. A read-only one is declared stable.
-- core.apply_conventions() only covers SORlean's own schemas. On every table of yours: a comment on the table and on
-  each column, company_id for company-owned rows, enable row-level security, a select policy for erp_api on
-  company_id = any (core.company_ids()) and core.perm_scope(...), grant select only, and an index on each foreign key.
-  Writes go through your actions.
+  arguments p_<name> (p_<entity>_id for the row it acts on) and declare it once (no second function of the same
+  name), with set app.action = 'on'. It checks its caller first: core.require_row('custom.<entity>', p_<entity>_id,
+  'write') or core.require(domain, level). End its comment with [when state in (...)] when it applies in some states
+  only. A read-only one is declared stable. It is served at POST /extensions/custom/actions/<name> with the
+  arguments as the JSON body, as the caller, offered to agents (MCP), on the Custom screen and on the record.
 - SORlean's vocabulary: party, journal entry, stock movement, transfer, tax regime, price list. Dates end in _on,
   timestamps in _at, booleans start with is_, references end in _id or _ids.
 - A migration runs in one transaction, without a user, on a database that holds real data: no
@@ -56,7 +69,7 @@ MIGRATIONS ARE PERMANENT
 - Retiring a rule is a new migration too: drop its objects and delete its rows in core.hook. Deleting its files
   leaves the rule running in the database.
 - A second add-on (a compliance extension from /docs/extensions, say) gets its own folder addons/<name>/ and its own
-  schema <name>, granted to erp_api like "custom": it is served as a second extension.
+  schema <name>, secured by core.apply_extension_conventions('<name>') like "custom": a second extension.
 
 TEST BEFORE YOU PUSH
 - ./test.sh starts the pinned SORlean on a scratch database exactly as a deployment does (schema, add-on migrations,

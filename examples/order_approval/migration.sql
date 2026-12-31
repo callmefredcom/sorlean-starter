@@ -10,45 +10,40 @@
 --                                              sales.sales_order.confirmed, core.fail
 --   only a sales manager approves              custom.order_approve (@action), core.require      "a salesperson may not approve", "... approves"
 --   other companies see and change nothing     core.require_row, row-level security on company   "another company's manager ..."
---   approvals are written by the action only   no insert/update grant to the API role            "the API role cannot write an approval"
+--   approvals are written by the action only   tables flagged append-only                        "the API role cannot write an approval"
+--   sales people read them                     core.role_grant: read on the domain custom        "the threshold is readable by sales people"
 --
--- Everything is in the schema custom; SORlean's objects are used, never changed. core.apply_conventions() only covers
--- SORlean's own schemas, so this file enables row-level security, writes the policies and the grants itself.
+-- Everything is in the schema custom; SORlean's objects are used, never changed. The tables are written like SORlean's
+-- own and the last line, core.apply_extension_conventions, writes their row-level security, grants and indexes.
+-- Data this migration adds: two rows in core.role_grant (the sales roles read the domain custom) and one in core.hook.
 
 create table custom.approval_threshold (
-  company_id bigint primary key references core.company on delete cascade,
-  amount     numeric not null check (amount > 0),
-  set_by     bigint references core.app_user,
-  set_at     timestamptz not null default now()
+  like core._base including all,
+  company_id bigint not null unique default core.company_id() references core.company on delete cascade,
+  amount     numeric not null check (amount > 0)
 );
-comment on table custom.approval_threshold is 'Per company: sales orders whose total before tax exceeds amount need an approval before confirmation.';
+comment on table custom.approval_threshold is 'Per company: sales orders whose total before tax exceeds amount need an approval before confirmation. | flags: append-only';
+comment on column custom.approval_threshold.company_id is 'Company the threshold applies to.';
 comment on column custom.approval_threshold.amount is 'Total before tax, in the company''s currency, above which an order waits for approval.';
-comment on column custom.approval_threshold.set_by is 'Who set the threshold (server set).';
-comment on column custom.approval_threshold.set_at is 'When the threshold was set (server set).';
 
 create table custom.order_approval (
-  order_id    bigint primary key references sales.sales_order on delete cascade,
+  like core._base including all,
+  order_id    bigint not null unique references sales.sales_order on delete cascade,
   company_id  bigint not null references core.company,
-  approved_by bigint not null references core.app_user,
+  approved_by bigint not null default core.uid() references core.app_user,
   approved_at timestamptz not null default now()
 );
-comment on table custom.order_approval is 'A sales manager''s approval of one sales order above the threshold.';
+comment on table custom.order_approval is 'A sales manager''s approval of one sales order above the threshold. | flags: append-only';
+comment on column custom.order_approval.order_id is 'The approved sales order.';
+comment on column custom.order_approval.company_id is 'Company of the order.';
 comment on column custom.order_approval.approved_by is 'The sales manager who approved (server set).';
 comment on column custom.order_approval.approved_at is 'When the order was approved (server set).';
-create index fk_custom_order_approval_company_id on custom.order_approval (company_id);
-create index fk_custom_order_approval_approved_by on custom.order_approval (approved_by);
 
 -- read: people who work with sales, in the companies of their request. Written by the actions below only.
-alter table custom.approval_threshold enable row level security;
-alter table custom.order_approval enable row level security;
-create policy p_select on custom.approval_threshold for select to erp_api
-  using (company_id = any (core.company_ids()) and core.perm_scope('sales', 'read') in ('all', 'own'));
-create policy p_select on custom.order_approval for select to erp_api
-  using (company_id = any (core.company_ids()) and core.perm_scope('sales', 'read') in ('all', 'own'));
-grant select on custom.approval_threshold, custom.order_approval to erp_api;
+insert into core.role_grant (role_id, domain, level, scope)
+select id, 'custom', 'read', 'all' from core.role where code in ('sales_user', 'sales_manager') on conflict do nothing;
 
-create function custom.approval_threshold_set(p_amount numeric) returns numeric language plpgsql security definer
-set search_path = pg_catalog, public set app.action = 'on' as $$
+create function custom.approval_threshold_set(p_amount numeric) returns numeric language plpgsql set app.action = 'on' as $$
 declare v_company bigint := core.company_id();
 begin
   perform core.require('sales', 'admin');
@@ -60,8 +55,8 @@ begin
   elsif p_amount <= 0 then
     perform core.fail('threshold_invalid', 'the threshold must be above zero', 'Send a positive amount, or null to stop asking for approvals.', 'amount');
   else
-    insert into custom.approval_threshold (company_id, amount, set_by) values (v_company, p_amount, core.uid())
-    on conflict (company_id) do update set amount = excluded.amount, set_by = excluded.set_by, set_at = now();
+    insert into custom.approval_threshold (company_id, amount) values (v_company, p_amount)
+    on conflict (company_id) do update set amount = excluded.amount;
   end if;
   perform core.emit('custom.approval_threshold.changed', 'core.company', v_company, jsonb_build_object('amount', p_amount), v_company);
   return p_amount;
@@ -81,8 +76,7 @@ begin
 end $$;
 insert into core.hook (topic, handler, sequence) values ('sales.sales_order.confirmed', 'custom.order_check_approval', 1);
 
-create function custom.order_approve(p_order_id bigint) returns text language plpgsql security definer
-set search_path = pg_catalog, public set app.action = 'on' as $$
+create function custom.order_approve(p_order_id bigint) returns text language plpgsql set app.action = 'on' as $$
 declare o record;
 begin
   perform core.require_row('sales.sales_order', p_order_id, 'read');
@@ -99,5 +93,5 @@ begin
 end $$;
 comment on function custom.order_approve(bigint) is '@action Approve a sales order above the approval threshold, so that it can be confirmed. For sales managers. Returns the order''s name.';
 
-revoke execute on function custom.approval_threshold_set(numeric), custom.order_check_approval(bigint, jsonb), custom.order_approve(bigint) from public;
-grant execute on function custom.approval_threshold_set(numeric), custom.order_approve(bigint) to erp_api;
+-- row-level security, grants, indexes; the functions that change data run with definer rights, the actions are callable
+select core.apply_extension_conventions('custom');
