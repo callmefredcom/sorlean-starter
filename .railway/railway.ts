@@ -28,6 +28,7 @@ export default defineRailway(() => {
       SORLEAN_ADMIN_KEY: { generator: '${{secret(48, "abcdef0123456789")}}' },   // readable in the dashboard: the first sign-in
       SORLEAN_COMPANY_NAME: "My Company",              // read on the first start only
       SORLEAN_COUNTRY: "GB",                           // BE, FR, GB, LU or NL: the localisation pack loaded
+      // SORLEAN_DOMAINS: "sales,crm",                 // the domains to keep switched on, read on first start (default: all)
     },
   });
 

@@ -20,6 +20,13 @@ WHICH KIND OF CHANGE IS IT
 1. Data and settings: a custom field, a workflow, a dashboard, a user, a role, a price list. No code. Do it through the
    API or the MCP server with the person's key (docs: /docs/extending "Custom fields without DDL", /docs/workflows,
    /docs/mcp on the installation). Prefer this whenever it is enough.
+   Which of SORlean's business domains the company uses is a setting too (SORlean 0.8.0 and later): GET /core/domains
+   lists them with what each covers, what it needs and whether it is on, and GET /me names the ones that are off. A
+   domain that is off keeps its tables and rows and is closed to everyone. When the person asks for something a
+   switched-off domain already does (stock, a point of sale, projects), propose switching it on before building a
+   table of your own. Switching is the person's decision: they do it on the Domains screen, or approve
+   POST /core/actions/domain_activate, domain_deactivate or domain_keep (docs: /docs/modules). SORLEAN_DOMAINS in
+   .railway/railway.ts is read with the first company only; changing it later changes nothing.
 2. A rule, a table, an action or an integration of the company's own: a migration in addons/custom/, with its test.
    This file is about that.
 3. A change to SORlean's own tables, functions or screens: not here. Never alter an object outside your add-on's
@@ -104,7 +111,8 @@ sorlean-<release> and an issue). Merging it is the upgrade: a person approves it
 
 A PERSON APPROVES FIRST
 - The merge to main, and anything run against the production database by hand.
-- Deleting or purging data, restoring a backup, changing roles or grants on the live installation.
+- Deleting or purging data, restoring a backup, changing roles or grants on the live installation, switching a
+  business domain on or off.
 - Anything that needs a secret. Secrets live only in the hosting platform's variables: never in this repository, in
   a file, in a log or in the conversation. Never print the value of SORLEAN_ADMIN_KEY or of any other variable.
 - A new dependency (addons/<name>/requirements.txt) or a change to the Dockerfile.
