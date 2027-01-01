@@ -70,6 +70,14 @@ HOW A RULE IS WRITTEN
   'write') or core.require(domain, level). End its comment with [when state in (...)] when it applies in some states
   only. A read-only one is declared stable. It is served at POST /extensions/custom/actions/<name> with the
   arguments as the JSON body, as the caller, offered to agents (MCP), on the Custom screen and on the record.
+- Mail is queued in SQL and sent by SORlean's worker, through the provider the person set in the hosting platform's
+  variables (SORLEAN_EMAIL_PROVIDER with RESEND_API_KEY or BREVO_API_KEY, SORLEAN_MAIL_FROM, SORLEAN_BASE_URL; steps
+  for the person: /docs/deploy "Set up e-mail"). To mail from a rule: a row in comms.template (code, name, entity,
+  subject, body with {{column}} placeholders of that entity's row), then comms.send_template(code, row id) in your
+  action; the mail goes to the row's party_id unless you pass party ids. comms.post_message(entity, id, body,
+  'email_out', subject, party_ids) sends a body you wrote. Both leave a row in comms.delivery (queued, then sent, or
+  failed with failure_reason). Never call a mail provider from Python, never ask for its key, and test the queued
+  row, not the sending. When the variables are missing, nothing is mailed: tell the person which ones to set.
 - SORlean's vocabulary: party, journal entry, stock movement, transfer, tax regime, price list. Dates end in _on,
   timestamps in _at, booleans start with is_, references end in _id or _ids.
 - A migration runs in one transaction, without a user, on a database that holds real data: no

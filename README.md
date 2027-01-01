@@ -94,6 +94,8 @@ keeping its database, variables and address: see
 [An installation that already runs](https://sorlean.com/docs/deploy#an-installation-that-already-runs).
 
 The Help Docs of your installation (`/docs/deploy`) list every variable: sign-in mail, AI providers, files, tuning.
+E-mail (sign-in links, invitations, the notices your rules queue) needs a provider account and a verified sending
+domain: the steps are in [Set up e-mail](https://sorlean.com/docs/deploy#set-up-e-mail).
 
 ## Run it on your machine
 
