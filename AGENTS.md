@@ -10,6 +10,13 @@ WHERE THINGS LIVE
   client shows them on its Custom screen. A table secured by SORlean's conventions (below) is a resource like
   SORlean's own, at /custom/<table>s, with its list and record screens. There is no Python to write for that.
   tests/*.sql: the assertions for every rule.
+  public/ (optional, SORlean 0.9.0 and later): a front end of the company's own. Static files with an index.html,
+  served at /heads/custom/ from the same origin as the API, under its content security policy: scripts, styles and
+  fonts are files in that folder (no CDN, no inline script), in vanilla JavaScript. It holds no rule: it calls the
+  API with the signed-in person's key and shows what the database answers, each refusal with its message and hint.
+  Build one when the person asks for a screen of their own (a phone app for the field, a wallboard, a counter
+  screen); the web client's Custom screen already lists and edits every table without it. Examples with their SQL:
+  https://github.com/callmefredcom/sorlean-showcase
 - examples/order_approval/: a complete rule with its test (not installed). The pattern to copy.
 - tests/smoke.py: the running gateway checked over HTTP. ./test.sh: runs everything, the way a deployment would.
 - Dockerfile: SORlean at the pinned release plus addons/. .railway/railway.ts: the deployment, as code.
