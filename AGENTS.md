@@ -13,7 +13,9 @@ WHERE THINGS LIVE
   public/ (optional, SORlean 0.9.0 and later): a front end of the company's own. Static files with an index.html,
   served at /heads/custom/ from the same origin as the API, under its content security policy: scripts, styles and
   fonts are files in that folder (no CDN, no inline script), in vanilla JavaScript. It holds no rule: it calls the
-  API with the signed-in person's key and shows what the database answers, each refusal with its message and hint.
+  API as the signed-in person and shows what the database answers, each refusal with its message and hint. The web
+  client keeps the person's key for the browser tab in sessionStorage under "sorlean.key": the page reads it, and
+  when there is none it sends the person to /app/ to sign in and come back. Never put a key in the page's files.
   Build one when the person asks for a screen of their own (a phone app for the field, a wallboard, a counter
   screen); the web client's Custom screen already lists and edits every table without it. Examples with their SQL:
   https://github.com/callmefredcom/sorlean-showcase
